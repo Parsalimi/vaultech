@@ -1,0 +1,21 @@
+# Local learning and experiments
+/learning/
+
+# Compiled binaries
+/bin/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Go test artifacts
+*.test
+*.out
+coverage.html
