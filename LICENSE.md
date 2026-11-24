@@ -1,21 +1,13 @@
-MIT License
+# Copyright Notice
 
-Copyright (c) 2026 Parsa Salimi and Emaan Ahmad khaniha
+Copyright (c) 2026 Parsa Salimi and Emaan Ahmad khaniha. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+VAULTECH is proprietary software. Its source code is publicly available for viewing and evaluation purposes.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Except as expressly permitted by applicable law or with prior written permission from the copyright holders, no license is granted to use, modify, reproduce, redistribute, sublicense, or commercially exploit this software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+The public availability of this repository does not constitute permission to use the software or its source code.
+
+Previous versions distributed under the MIT License remain subject to the terms of that license.
+
+For licensing inquiries, please contact the project maintainers.

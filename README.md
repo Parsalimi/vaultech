@@ -1,10 +1,10 @@
 # VAULTECH
 
-**An open-source university course management and professor review platform.**
+**A university course management and professor review platform.**
 
-VAULTECH is an open-source project designed to help university students make informed academic decisions by providing access to course information, professor reviews, and academic planning tools.
+VAULTECH is a software project designed to help university students make informed academic decisions through access to course information, professor reviews, and academic planning tools.
 
-The project is being developed with an emphasis on software engineering principles, clean architecture, maintainability, and real-world usability.
+The project emphasizes software engineering principles, maintainability, scalable backend architecture, and real-world usability.
 
 ## Project Overview
 
@@ -27,11 +27,11 @@ Development progress, architectural decisions, and improvements will be document
 
 ## Development Commitment
 
-I am making VAULTECH public as part of my commitment to continuous learning, consistent development, and professional growth in software engineering.
+VAULTECH is developed publicly to document its engineering evolution and demonstrate the design and implementation of a real-world software product.
 
-My goal is to maintain steady progress through meaningful contributions, regular improvements, and transparent development.
+The repository provides visibility into architectural decisions, technical challenges, and development progress.
 
-This repository serves as a public record of the project's evolution, from its initial foundation to a functional application used in a real-world environment.
+Although the source code is publicly accessible, VAULTECH is proprietary software and is not distributed under an open-source license.
 
 ## Contributing
 
@@ -43,4 +43,10 @@ The contribution policy may be revisited as the project matures.
 
 ## License
 
-VAULTECH is intended to be released under the [MIT License](https://opensource.org/licenses/MIT).
+**Copyright © 2026 Parsa Salimi and Emaan Ahmad khaniha. All rights reserved.**
+
+VAULTECH is proprietary software. The source code is publicly accessible for viewing and evaluation, but no general permission is granted to use, modify, redistribute, or commercially exploit it.
+
+See [LICENSE.md](LICENSE.md) for further information.
+
+Earlier versions released under the MIT License remain subject to their original licensing terms.
