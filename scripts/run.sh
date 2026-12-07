@@ -6,13 +6,6 @@ cd "$(dirname "$0")/.."
 
 ROOT_DIR="$(pwd)"
 
-# Load local environment variables.
-if [[ -f "$ROOT_DIR/.env" ]]; then
-    set -a
-    source "$ROOT_DIR/.env"
-    set +a
-fi
-
 # Create the binary directory if necessary.
 mkdir -p "$ROOT_DIR/bin"
 

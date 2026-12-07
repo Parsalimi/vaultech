@@ -7,6 +7,64 @@ import (
 	"testing"
 )
 
+const testDatabaseURL = "postgres://vaultech:secret@localhost:5432/vaultech?sslmode=disable"
+
+func TestLoadConfigDefaults(t *testing.T) {
+	t.Setenv("ADDR", "")
+	t.Setenv("PORT", "")
+	t.Setenv("DATABASE_URL", testDatabaseURL)
+
+	config, err := loadConfig()
+	if err != nil {
+		t.Fatalf("loadConfig returned an error: %v", err)
+	}
+
+	if config.addr != defaultAddr || config.port != defaultPort {
+		t.Fatalf("got %s:%s, want %s:%s", config.addr, config.port, defaultAddr, defaultPort)
+	}
+}
+
+func TestLoadConfigOverrides(t *testing.T) {
+	t.Setenv("ADDR", "0.0.0.0")
+	t.Setenv("PORT", "9000")
+	t.Setenv("DATABASE_URL", testDatabaseURL)
+
+	config, err := loadConfig()
+	if err != nil {
+		t.Fatalf("loadConfig returned an error: %v", err)
+	}
+
+	if config.addr != "0.0.0.0" || config.port != "9000" {
+		t.Fatalf("got %s:%s, want 0.0.0.0:9000", config.addr, config.port)
+	}
+}
+
+func TestLoadConfigRejectsInvalidValues(t *testing.T) {
+	tests := []struct {
+		name    string
+		dbURL   string
+		port    string
+		wantErr string
+	}{
+		{name: "missing database URL", port: defaultPort, wantErr: "DATABASE_URL is required"},
+		{name: "invalid database URL", dbURL: "not-a-database-url", port: defaultPort, wantErr: "DATABASE_URL is invalid"},
+		{name: "invalid port", dbURL: testDatabaseURL, port: "70000", wantErr: "PORT must be an integer between 1 and 65535"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("ADDR", defaultAddr)
+			t.Setenv("PORT", tt.port)
+			t.Setenv("DATABASE_URL", tt.dbURL)
+
+			_, err := loadConfig()
+			if err == nil || err.Error() != tt.wantErr {
+				t.Fatalf("got error %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestHealthHandler(t *testing.T) {
 	// creates an HTTP requests in Memory, it doesn't send anything over the network.
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
@@ -86,6 +144,21 @@ func TestHealthMethodAllowed(t *testing.T) {
 				t.Errorf("got status %d, want %d", rec.Code, tt.want)
 			}
 		})
+	}
+}
+
+func TestHealthHeadHasNoBody(t *testing.T) {
+	req := httptest.NewRequest(http.MethodHead, "/healthz", nil)
+	rec := httptest.NewRecorder()
+
+	mux := newRouter()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Errorf("got status %d, want %d", rec.Code, http.StatusOK)
+	}
+	if rec.Body.Len() != 0 {
+		t.Errorf("got response body %q, want empty body", rec.Body.String())
 	}
 }
 

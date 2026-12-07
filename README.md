@@ -25,6 +25,12 @@ The project follows an incremental development approach, beginning with a solid 
 
 Development progress, architectural decisions, and improvements will be documented as the project evolves.
 
+## API Configuration
+
+The API loads `.env` from the repository root when started with `scripts/run.sh`. Existing process environment variables take precedence, so production deployments can provide configuration through their environment without changing `.env`.
+
+`DATABASE_URL` is required. `ADDR` defaults to `localhost` and `PORT` defaults to `8000`; `PORT` must be between 1 and 65535. Copy `.env.example` for local development. Production should set `DATABASE_URL`, `ADDR`, and `PORT` in the process environment and keep secrets out of tracked files.
+
 ## Development Commitment
 
 VAULTECH is developed publicly to document its engineering evolution and demonstrate the design and implementation of a real-world software product.
