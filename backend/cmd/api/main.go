@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -37,7 +38,7 @@ func main() {
 	}
 	defer pool.Close()
 
-	log.Println("PostgreSQL connection SUCCESFUL")
+	log.Println("PostgreSQL connection ready")
 
 	// Create the Server Address
 	serverAddr := net.JoinHostPort(config.addr, config.port)
@@ -45,7 +46,7 @@ func main() {
 	// Configure HTTP Server
 	srv := &http.Server{
 		Addr:    serverAddr,
-		Handler: newRouter(),
+		Handler: newRouter(pool),
 	}
 
 	// Listen for termination signal
@@ -72,6 +73,7 @@ func main() {
 	case err := <-serverErr:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("HTTP server stopped: %v", err)
+			pool.Close()
 			os.Exit(1)
 		}
 		return
@@ -142,9 +144,14 @@ func loadConfig() (appConfig, error) {
 	return config, nil
 }
 
-func newRouter() *http.ServeMux {
+type databasePinger interface {
+	Ping(context.Context) error
+}
+
+func newRouter(pool databasePinger) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthHandler)
+	mux.HandleFunc("GET /readyz", readinessHandler(pool))
 	return mux
 }
 
@@ -167,6 +174,13 @@ func newDatabasePool(databaseURL string) (*pgxpool.Pool, error) {
 		return nil, err
 	}
 
+	pingCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := pool.Ping(pingCtx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("database ping failed: %w", err)
+	}
+
 	return pool, nil
 }
 
@@ -183,6 +197,41 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 	rsp := healthResponse{Status: "ok"}
 
 	if err := json.NewEncoder(w).Encode(rsp); err != nil {
+		log.Print(err)
+	}
+}
+
+func readinessHandler(pool databasePinger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		if pool == nil {
+			writeReadinessResponse(w, r, http.StatusServiceUnavailable)
+			return
+		}
+
+		pingCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := pool.Ping(pingCtx); err != nil {
+			writeReadinessResponse(w, r, http.StatusServiceUnavailable)
+			return
+		}
+
+		writeReadinessResponse(w, r, http.StatusOK)
+	}
+}
+
+func writeReadinessResponse(w http.ResponseWriter, r *http.Request, status int) {
+	w.WriteHeader(status)
+	if r.Method == http.MethodHead {
+		return
+	}
+
+	response := healthResponse{Status: "ready"}
+	if status != http.StatusOK {
+		response.Status = "not ready"
+	}
+	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Print(err)
 	}
 }

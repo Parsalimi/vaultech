@@ -1,11 +1,23 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
+
+type fakeDatabasePinger struct {
+	err   error
+	calls int
+}
+
+func (f *fakeDatabasePinger) Ping(context.Context) error {
+	f.calls++
+	return f.err
+}
 
 const testDatabaseURL = "postgres://vaultech:secret@localhost:5432/vaultech?sslmode=disable"
 
@@ -75,7 +87,7 @@ func TestHealthHandler(t *testing.T) {
 	// Executes your handler using the fake request and recorder.
 	// healthHandler(rec, req)
 
-	mux := newRouter()
+	mux := newRouter(nil)
 	mux.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
@@ -87,7 +99,7 @@ func TestContentTypeHealthHandler(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 
-	mux := newRouter()
+	mux := newRouter(nil)
 	mux.ServeHTTP(rec, req)
 
 	contentType := rec.Result().Header.Get("Content-Type")
@@ -101,7 +113,7 @@ func TestVerifyStatusHealthHandler(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 
-	mux := newRouter()
+	mux := newRouter(nil)
 	mux.ServeHTTP(rec, req)
 
 	var body healthResponse
@@ -137,7 +149,7 @@ func TestHealthMethodAllowed(t *testing.T) {
 			req := httptest.NewRequest(tt.method, "/healthz", nil)
 			rec := httptest.NewRecorder()
 
-			mux := newRouter()
+			mux := newRouter(nil)
 			mux.ServeHTTP(rec, req)
 
 			if rec.Code != tt.want {
@@ -151,7 +163,7 @@ func TestHealthHeadHasNoBody(t *testing.T) {
 	req := httptest.NewRequest(http.MethodHead, "/healthz", nil)
 	rec := httptest.NewRecorder()
 
-	mux := newRouter()
+	mux := newRouter(nil)
 	mux.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
@@ -166,10 +178,48 @@ func TestUnknownHandler(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/unknown", nil)
 	rec := httptest.NewRecorder()
 
-	mux := newRouter()
+	mux := newRouter(nil)
 	mux.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("got status %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestReadinessHandlerReturnsReadyWhenDatabaseIsAvailable(t *testing.T) {
+	db := &fakeDatabasePinger{}
+	req := httptest.NewRequest(http.MethodGet, "/readyz", nil)
+	rec := httptest.NewRecorder()
+
+	newRouter(db).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got status %d, want %d", rec.Code, http.StatusOK)
+	}
+	if db.calls != 1 {
+		t.Fatalf("got %d database pings, want 1", db.calls)
+	}
+
+	var body healthResponse
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("failed to decode JSON response: %v", err)
+	}
+	if body.Status != "ready" {
+		t.Fatalf("got status %q, want ready", body.Status)
+	}
+}
+
+func TestReadinessHandlerReturnsUnavailableWhenDatabaseIsDown(t *testing.T) {
+	db := &fakeDatabasePinger{err: errors.New("database unavailable")}
+	req := httptest.NewRequest(http.MethodGet, "/readyz", nil)
+	rec := httptest.NewRecorder()
+
+	newRouter(db).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("got status %d, want %d", rec.Code, http.StatusServiceUnavailable)
+	}
+	if db.calls != 1 {
+		t.Fatalf("got %d database pings, want 1", db.calls)
 	}
 }
