@@ -31,6 +31,8 @@ The API loads `.env` from the repository root when started with `scripts/run.sh`
 
 `DATABASE_URL` is required. `ADDR` defaults to `localhost` and `PORT` defaults to `8000`; `PORT` must be between 1 and 65535. Copy `.env.example` for local development. Production should set `DATABASE_URL`, `ADDR`, and `PORT` in the process environment and keep secrets out of tracked files.
 
+Database migrations are run separately from API startup with `./scripts/migrate.sh`; see [Database migrations](docs/DATABASE.md) for the `golang-migrate` setup and disposable test-database workflow.
+
 ## Development Commitment
 
 VAULTECH is developed publicly to document its engineering evolution and demonstrate the design and implementation of a real-world software product.

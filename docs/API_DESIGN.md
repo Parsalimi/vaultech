@@ -4,6 +4,18 @@ The API is JSON REST over HTTP. Health is exposed at `GET /healthz`. Protected r
 
 Cookie-authenticated browser routes use the `csvault_session` HttpOnly cookie. Public review responses omit reviewer identity. Request bodies are limited to 1 MiB, reject unknown fields, and must contain exactly one JSON value.
 
+## HTTP contract
+
+JSON errors use one stable envelope and never expose internal database or implementation details:
+
+```json
+{"error":{"code":"bad_request","message":"request is invalid"}}
+```
+
+The shared HTTP layer maps typed failures consistently: `400` malformed or invalid input, `401` missing authentication, `403` insufficient permission, `404` missing resource, `405` unsupported method, `409` uniqueness/state conflict, `422` semantically unprocessable input, `429` rate limiting, and `500` unexpected failures. Unknown paths and unsupported methods also use the JSON envelope.
+
+JSON request bodies are capped at 1 MiB, reject unknown fields, and must contain exactly one JSON value. Upload endpoints must define a separate explicit limit before being added. List endpoints use `limit` and `offset`; the default limit is 20 and the maximum is 100.
+
 ## Implemented resources
 
 - `POST /api/v1/auth/login` accepts `{username,password}` and sets an HttpOnly session cookie.
