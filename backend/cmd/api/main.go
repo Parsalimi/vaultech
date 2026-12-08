@@ -19,22 +19,39 @@ import (
 	"github.com/joho/godotenv"
 )
 
+const (
+	defaultAddr = "localhost"
+	defaultPort = "8000"
+
+	shutdownTimeout   = 10 * time.Second
+	readHeaderTimeout = 5 * time.Second
+	writeTimeout      = 10 * time.Second
+	idleTimeout       = 60 * time.Second
+)
+
 func main() {
+	if err := run(); err != nil {
+		log.Printf("application stopped: %v", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	// The root run script starts the binary from the repository root, where .env
 	// lives. Existing process environment variables take precedence.
 	if err := godotenv.Load(".env"); err != nil && !os.IsNotExist(err) {
-		log.Fatalf("failed to load .env: %v", err)
+		return fmt.Errorf("failed to load .env: %w", err)
 	}
 
 	config, err := loadConfig()
 	if err != nil {
-		log.Fatalf("configuration error: %v", err)
+		return fmt.Errorf("configuration error: %w", err)
 	}
 
 	// Initialize database
 	pool, err := newDatabasePool(config.databaseURL)
 	if err != nil {
-		log.Fatalf("database initialization failed: %v", err)
+		return fmt.Errorf("database initialization failed: %w", err)
 	}
 	defer pool.Close()
 
@@ -44,9 +61,10 @@ func main() {
 	serverAddr := net.JoinHostPort(config.addr, config.port)
 
 	// Configure HTTP Server
-	srv := &http.Server{
-		Addr:    serverAddr,
-		Handler: newRouter(pool),
+	srv := newHTTPServer(serverAddr, pool)
+	listener, err := net.Listen("tcp", serverAddr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", serverAddr, err)
 	}
 
 	// Listen for termination signal
@@ -57,57 +75,60 @@ func main() {
 	)
 	defer stop()
 
-	// Start HTTP Server concurently
-	serverErr := make(chan error, 1)
-
-	go func() {
-		log.Printf("HTTP server listening on %s\n", serverAddr)
-		serverErr <- srv.ListenAndServe()
-	}()
-
-	// Main go routine waits for shutdown or server failure
-	select {
-	case <-ctx.Done():
-		log.Println("Shutdown signal received")
-
-	case err := <-serverErr:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("HTTP server stopped: %v", err)
-			pool.Close()
-			os.Exit(1)
-		}
-		return
-	}
-
-	stop()
-
-	// Gracefully stop HTTP Server
-	shutdownCtx, cancel := context.WithTimeout(
-		context.Background(),
-		10*time.Second,
-	)
-	defer cancel()
-
-	log.Println("Graceful shutdown started")
-
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		log.Printf("Graceful shutdown failed: %v", err)
-		if closeErr := srv.Close(); closeErr != nil {
-			log.Printf("Force close failed: %v", closeErr)
-		}
-	}
-
-	if err := <-serverErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Printf("HTTP server error: %v", err)
+	log.Printf("HTTP server listening on %s\n", serverAddr)
+	if err := serveHTTP(ctx, srv, listener, shutdownTimeout); err != nil {
+		return err
 	}
 
 	log.Println("Application shutdown complete")
+	return nil
 }
 
-const (
-	defaultAddr = "localhost"
-	defaultPort = "8000"
-)
+func serveHTTP(ctx context.Context, srv *http.Server, listener net.Listener, gracePeriod time.Duration) error {
+	serverErr := make(chan error, 1)
+	go func() {
+		serverErr <- srv.Serve(listener)
+	}()
+
+	select {
+	case err := <-serverErr:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			_ = srv.Close()
+			return fmt.Errorf("HTTP server stopped: %w", err)
+		}
+		return nil
+
+	case <-ctx.Done():
+		log.Println("Shutdown signal received")
+		log.Println("Graceful shutdown started")
+
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), gracePeriod)
+		shutdownErr := srv.Shutdown(shutdownCtx)
+		cancel()
+
+		if shutdownErr != nil {
+			log.Printf("Graceful shutdown failed: %v", shutdownErr)
+			if closeErr := srv.Close(); closeErr != nil {
+				log.Printf("Force close failed: %v", closeErr)
+			}
+		}
+
+		if err := <-serverErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("HTTP server error during shutdown: %w", err)
+		}
+		return nil
+	}
+}
+
+func newHTTPServer(serverAddr string, pool databasePinger) *http.Server {
+	return &http.Server{
+		Addr:              serverAddr,
+		Handler:           newRouter(pool),
+		ReadHeaderTimeout: readHeaderTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
+	}
+}
 
 type appConfig struct {
 	addr        string

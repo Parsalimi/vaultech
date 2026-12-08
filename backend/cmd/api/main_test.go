@@ -4,9 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/signal"
+	"syscall"
 	"testing"
+	"time"
 )
 
 type fakeDatabasePinger struct {
@@ -222,4 +228,158 @@ func TestReadinessHandlerReturnsUnavailableWhenDatabaseIsDown(t *testing.T) {
 	if db.calls != 1 {
 		t.Fatalf("got %d database pings, want 1", db.calls)
 	}
+}
+
+func TestHTTPServerHasBoundedTimeouts(t *testing.T) {
+	srv := newHTTPServer("127.0.0.1:0", nil)
+
+	if srv.ReadHeaderTimeout != readHeaderTimeout {
+		t.Fatalf("got read-header timeout %s, want %s", srv.ReadHeaderTimeout, readHeaderTimeout)
+	}
+	if srv.WriteTimeout != writeTimeout {
+		t.Fatalf("got write timeout %s, want %s", srv.WriteTimeout, writeTimeout)
+	}
+	if srv.IdleTimeout != idleTimeout {
+		t.Fatalf("got idle timeout %s, want %s", srv.IdleTimeout, idleTimeout)
+	}
+}
+
+func TestServeHTTPDrainsRequestsAndRejectsNewConnections(t *testing.T) {
+	requestStarted := make(chan struct{})
+	releaseRequest := make(chan struct{})
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(requestStarted)
+		<-releaseRequest
+		_, _ = io.WriteString(w, "completed")
+	})}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer listener.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	serveDone := make(chan error, 1)
+	go func() {
+		serveDone <- serveHTTP(ctx, srv, listener, time.Second)
+	}()
+
+	requestDone := make(chan error, 1)
+	go func() {
+		response, err := http.Get("http://" + listener.Addr().String())
+		if err != nil {
+			requestDone <- err
+			return
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err == nil && string(body) != "completed" {
+			err = errors.New("unexpected response body")
+		}
+		requestDone <- err
+	}()
+
+	select {
+	case <-requestStarted:
+	case <-time.After(time.Second):
+		t.Fatal("slow request did not start")
+	}
+
+	cancel()
+	if err := waitForConnectionRefused(listener.Addr().String()); err != nil {
+		t.Fatal(err)
+	}
+	close(releaseRequest)
+
+	if err := <-requestDone; err != nil {
+		t.Fatalf("in-flight request failed during grace period: %v", err)
+	}
+	if err := <-serveDone; err != nil {
+		t.Fatalf("serveHTTP returned an error: %v", err)
+	}
+}
+
+func TestServeHTTPForceClosesStuckRequests(t *testing.T) {
+	requestStarted := make(chan struct{})
+	releaseRequest := make(chan struct{})
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(requestStarted)
+		<-releaseRequest
+	})}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer listener.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	serveDone := make(chan error, 1)
+	go func() {
+		serveDone <- serveHTTP(ctx, srv, listener, 25*time.Millisecond)
+	}()
+
+	requestDone := make(chan error, 1)
+	go func() {
+		_, err := http.Get("http://" + listener.Addr().String())
+		requestDone <- err
+	}()
+	select {
+	case <-requestStarted:
+	case <-time.After(time.Second):
+		t.Fatal("stuck request did not start")
+	}
+
+	cancel()
+	if err := <-serveDone; err != nil {
+		t.Fatalf("serveHTTP returned an error: %v", err)
+	}
+	close(releaseRequest)
+	if err := <-requestDone; err == nil {
+		t.Fatal("stuck request unexpectedly completed successfully")
+	}
+}
+
+func TestServeHTTPHandlesTerminationSignals(t *testing.T) {
+	for _, signalValue := range []os.Signal{syscall.SIGINT, syscall.SIGTERM} {
+		t.Run(signalValue.String(), func(t *testing.T) {
+			listener, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatalf("listen: %v", err)
+			}
+			defer listener.Close()
+
+			ctx, stop := signal.NotifyContext(context.Background(), signalValue)
+			defer stop()
+			srv := &http.Server{Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})}
+			serveDone := make(chan error, 1)
+			go func() {
+				serveDone <- serveHTTP(ctx, srv, listener, time.Second)
+			}()
+
+			if err := syscall.Kill(os.Getpid(), signalValue.(syscall.Signal)); err != nil {
+				t.Fatalf("send %s: %v", signalValue, err)
+			}
+			select {
+			case err := <-serveDone:
+				if err != nil {
+					t.Fatalf("serveHTTP returned an error: %v", err)
+				}
+			case <-time.After(time.Second):
+				t.Fatalf("server did not stop after %s", signalValue)
+			}
+		})
+	}
+}
+
+func waitForConnectionRefused(address string) error {
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		conn, err := net.DialTimeout("tcp", address, 25*time.Millisecond)
+		if err != nil {
+			return nil
+		}
+		_ = conn.Close()
+		time.Sleep(10 * time.Millisecond)
+	}
+	return errors.New("new connection was accepted after shutdown began")
 }
