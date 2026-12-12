@@ -1,0 +1,10 @@
+DROP TABLE auth_audit_log;
+DROP TABLE password_reset_tokens;
+DROP TABLE activation_tokens;
+DROP TABLE sessions;
+DROP TABLE teaching_assistant_assignments;
+DROP TABLE professor_profiles;
+DROP TABLE student_profiles;
+DROP TABLE users;
+ALTER TABLE majors DROP CONSTRAINT majors_id_department_degree_key;
+ALTER TABLE departments DROP CONSTRAINT departments_id_university_id_key;

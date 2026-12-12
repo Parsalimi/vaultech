@@ -3,9 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ROOT_DIR="$(pwd)"
-CACHE_DIR="\${OFFLINE_CACHE_DIR:-$ROOT_DIR/.offline}"
-MIGRATE_VERSION="\${MIGRATE_VERSION:-v4.19.0}"
-POSTGRES_IMAGE="\${POSTGRES_IMAGE:-postgres:16.4-alpine}"
+CACHE_DIR="${OFFLINE_CACHE_DIR:-$ROOT_DIR/.offline}"
+MIGRATE_VERSION="${MIGRATE_VERSION:-v4.19.0}"
+POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:16.4-alpine}"
 
 mkdir -p "$CACHE_DIR/bin" "$CACHE_DIR/go-mod-cache" "$CACHE_DIR/npm-cache"
 (
@@ -15,10 +15,16 @@ mkdir -p "$CACHE_DIR/bin" "$CACHE_DIR/go-mod-cache" "$CACHE_DIR/npm-cache"
 		go install -tags postgres "github.com/golang-migrate/migrate/v4/cmd/migrate@$MIGRATE_VERSION"
 )
 
-if [[ -f "$ROOT_DIR/package-lock.json" ]]; then
-	npm ci --cache "$CACHE_DIR/npm-cache" --prefer-offline
+if [[ -f "$ROOT_DIR/frontend/package-lock.json" ]]; then
+	(
+		cd "$ROOT_DIR/frontend"
+		npm ci --cache "$CACHE_DIR/npm-cache" --prefer-offline
+	)
+elif [[ -f "$ROOT_DIR/frontend/package.json" ]]; then
+	echo "frontend/package-lock.json is missing; run npm install in frontend while connected first" >&2
+	exit 1
 else
-	echo "No frontend package lock found; frontend cache step skipped."
+	echo "No frontend package found; frontend cache step skipped."
 fi
 
 docker pull "$POSTGRES_IMAGE"

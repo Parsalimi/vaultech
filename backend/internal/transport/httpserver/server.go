@@ -7,6 +7,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"vaultech/internal/httpapi"
@@ -19,18 +20,35 @@ const (
 	IdleTimeout       = 60 * time.Second
 )
 
-func New(addr string, pool httpapi.Pinger) *http.Server {
+func New(addr string, pool httpapi.Pinger, authHandlers ...http.Handler) *http.Server {
 	router := httpapi.NewRouter()
 	router.HandleGET("/healthz", http.HandlerFunc(httpapi.HealthHandler))
 	router.HandleGET("/readyz", httpapi.ReadinessHandler(pool))
+	var authHandler http.Handler
+	if len(authHandlers) > 0 {
+		authHandler = authHandlers[0]
+	}
 
 	return &http.Server{
 		Addr:              addr,
-		Handler:           router,
+		Handler:           rootHandler{router: router, auth: authHandler},
 		ReadHeaderTimeout: ReadHeaderTimeout,
 		WriteTimeout:      WriteTimeout,
 		IdleTimeout:       IdleTimeout,
 	}
+}
+
+type rootHandler struct {
+	router *httpapi.Router
+	auth   http.Handler
+}
+
+func (h rootHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if (strings.HasPrefix(r.URL.Path, "/api/v1/auth/") || strings.HasPrefix(r.URL.Path, "/api/v1/admin/")) && h.auth != nil {
+		h.auth.ServeHTTP(w, r)
+		return
+	}
+	h.router.ServeHTTP(w, r)
 }
 
 func Serve(ctx context.Context, srv *http.Server, listener net.Listener, gracePeriod time.Duration) error {

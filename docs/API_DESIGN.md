@@ -25,8 +25,11 @@ JSON request bodies are capped at 1 MiB, reject unknown fields, and must contain
 - `POST /api/v1/auth/password` accepts `{current_password,new_password}` for authenticated password changes.
 - `POST /api/v1/auth/reset-request` accepts `{identifier}` and returns a non-enumerating response.
 - `POST /api/v1/auth/reset` accepts `{token,password}`.
+- `POST /api/v1/auth/email` starts email change and reverification for the current user.
+- `POST /api/v1/auth/verify-email` verifies a new email address.
 - `POST /api/v1/admin/accounts` accepts `{username,full_name,email,role}` and creates a pending account.
 - `PATCH /api/v1/admin/accounts/status` accepts `{user_id,status}`.
+- `GET /api/v1/admin/accounts?q=&status=` lists account metadata for administrators.
 - `GET /api/v1/terms` lists academic terms.
 - `GET /api/v1/courses?q=` searches active courses by code or name.
 - `GET /api/v1/course-offerings?course_id=` lists offerings, newest terms first.

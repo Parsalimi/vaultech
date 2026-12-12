@@ -22,3 +22,7 @@ coverage.html
 
 # Generated offline development cache
 .offline/
+
+# Frontend dependencies/build output
+frontend/node_modules/
+frontend/dist/

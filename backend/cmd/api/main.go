@@ -11,6 +11,7 @@ import (
 
 	"github.com/joho/godotenv"
 
+	"vaultech/internal/auth"
 	"vaultech/internal/config"
 	"vaultech/internal/database"
 	"vaultech/internal/transport/httpserver"
@@ -44,7 +45,9 @@ func run() error {
 	serverAddr := net.JoinHostPort(cfg.Addr, cfg.Port)
 	// Academic capability routes are not mounted until authentication and
 	// authorization middleware is available; they remain test-harness ready.
-	srv := httpserver.New(serverAddr, pool)
+	security := auth.DefaultSecurityConfig(os.Getenv("APP_ENV") == "production")
+	authService := auth.NewService(auth.NewPostgresStore(pool), security, nil, auth.NewDeliveryFromEnv())
+	srv := httpserver.New(serverAddr, pool, auth.NewHandler(authService).Router())
 	listener, err := net.Listen("tcp", serverAddr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", serverAddr, err)

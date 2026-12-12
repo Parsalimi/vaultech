@@ -1,10 +1,16 @@
 # Offline development kit
 
-The repository has no frontend package yet, so the cache step skips frontend packages until a package lock is added. The backend dependency lockfile is [backend/go.sum](../backend/go.sum); the migration CLI and PostgreSQL image are pinned by the cache script.
+The repository now contains a React + TypeScript + Vite frontend scaffold. The frontend package lock must be generated while connected before the offline cache can be prepared. The backend dependency lockfile is [backend/go.sum](../backend/go.sum); the migration CLI and PostgreSQL image are pinned by the cache script.
 
 ## Prepare while connected
 
     ./scripts/cache-offline.sh
+
+If the frontend lockfile has not been generated yet, run this once while connected:
+
+    cd frontend
+    npm install
+    cd ..
 
 This caches:
 

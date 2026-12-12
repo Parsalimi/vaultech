@@ -33,6 +33,10 @@ The API loads `.env` from the repository root when started with `scripts/run.sh`
 
 Database migrations are run separately from API startup with `./scripts/migrate.sh`; see [Database migrations](docs/DATABASE.md) for the `golang-migrate` setup and disposable test-database workflow.
 
+The authentication bootstrap command is intentionally separate from HTTP startup. After migrations, provide `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` and run `go run ./cmd/bootstrap-admin` from `backend` once. Configure `SMTP_HOST`, `SMTP_FROM`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `PUBLIC_APP_URL` before enabling activation/reset delivery.
+
+The frontend scaffold is under `frontend/`; run `npm install` and `npm run build` while connected. See [Offline development](docs/OFFLINE_DEVELOPMENT.md) before preparing a disconnected environment.
+
 ## Development Commitment
 
 VAULTECH is developed publicly to document its engineering evolution and demonstrate the design and implementation of a real-world software product.
