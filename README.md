@@ -19,6 +19,8 @@ VAULTECH aims to provide a centralized platform where students can:
 
 > **Status: Early Development**
 
+The current implementation target is the intentionally reduced [MVP v0.1 scope](docs/MVP_SCOPE.md): authentication, academic-term context, and basic course/offering management. Calendar, course content, professor features, reviews, and other broader product capabilities are not part of this release.
+
 VAULTECH is currently in its initial development phase.
 
 The project follows an incremental development approach, beginning with a solid architectural foundation and essential functionality before introducing more advanced features.

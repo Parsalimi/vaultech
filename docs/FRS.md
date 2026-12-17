@@ -20,6 +20,8 @@ This document is intentionally organized by **domain and capability**, rather th
 
 # 2. Scope
 
+> **v0.1 scope decision:** The implementation scope for this release is defined in [MVP_SCOPE.md](MVP_SCOPE.md). The broader capabilities listed below remain product requirements/reference material, but are not commitments for the v0.1 release unless they are included in that scope baseline.
+
 The MVP covers the following major capabilities:
 
 1. Authentication and user management
